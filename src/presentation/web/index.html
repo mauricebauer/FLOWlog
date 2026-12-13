@@ -7,12 +7,21 @@
     <link rel="stylesheet" href="styles.css">
     <script src="app.js" defer></script>
   </head>
-  <body>
+  <body hidden>
     <header class="app-header">
       <h1>FLOWlog</h1>
       <div class="header-actions">
         <button type="button" id="projects-open" class="ghost">Projects</button>
-        <button type="button" id="theme-toggle" class="ghost">Dark mode</button>
+        <button type="button" id="settings-open" class="ghost icon-button"
+          aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+            fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path
+              d="M19.64 9.64L21.82 10.11L21.82 13.89L19.64 14.36L19.08 15.73L20.28 17.61L17.61 20.28L15.73 19.08L14.36 19.64L13.89 21.82L10.11 21.82L9.64 19.64L8.27 19.08L6.39 20.28L3.72 17.61L4.92 15.73L4.36 14.36L2.18 13.89L2.18 10.11L4.36 9.64L4.92 8.27L3.72 6.39L6.39 3.72L8.27 4.92L9.64 4.36L10.11 2.18L13.89 2.18L14.36 4.36L15.73 4.92L17.61 3.72L20.28 6.39L19.08 8.27Z"></path>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -143,6 +152,37 @@
           <button type="button" class="ghost" id="confirm-cancel"
             autofocus>Cancel</button>
           <button type="button" class="danger" id="confirm-ok">Delete</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <div class="dialog-form">
+        <h2 id="settings-title">Settings</h2>
+        <fieldset class="choice-group">
+          <legend>Theme</legend>
+          <label class="inline">
+            <input type="radio" name="theme" value="light">
+            Light
+          </label>
+          <label class="inline">
+            <input type="radio" name="theme" value="dark">
+            Dark
+          </label>
+          <label class="inline">
+            <input type="radio" name="theme" value="system">
+            System
+          </label>
+        </fieldset>
+        <label>
+          Jira base address
+          <span class="hint">optional, for example https://acme.atlassian.net/browse/</span>
+          <input type="url" id="jira-base-url" autocomplete="off"
+            placeholder="https://acme.atlassian.net/browse/">
+        </label>
+        <p class="form-error" id="settings-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="primary"
+            data-close="settings-dialog">Close</button>
         </div>
       </div>
     </dialog>

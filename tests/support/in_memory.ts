@@ -17,7 +17,9 @@ import type {
   Clock,
   OccurrenceRepository,
   ProjectRepository,
+  SettingsRepository,
   TaskRepository,
+  TicketOpener,
   Transactions,
 } from "../../src/application/ports.ts";
 
@@ -137,6 +139,31 @@ export class InMemoryOccurrenceRepository implements OccurrenceRepository {
 export class InMemoryTransactions implements Transactions {
   run<T>(work: () => T): T {
     return work();
+  }
+}
+
+export class RecordingTicketOpener implements TicketOpener {
+  readonly opened: string[] = [];
+
+  open(url: string): Promise<void> {
+    this.opened.push(url);
+    return Promise.resolve();
+  }
+}
+
+export class InMemorySettingsRepository implements SettingsRepository {
+  readonly #values = new Map<string, string>();
+
+  get(key: string): string | null {
+    return this.#values.get(key) ?? null;
+  }
+
+  set(key: string, value: string): void {
+    this.#values.set(key, value);
+  }
+
+  delete(key: string): void {
+    this.#values.delete(key);
   }
 }
 

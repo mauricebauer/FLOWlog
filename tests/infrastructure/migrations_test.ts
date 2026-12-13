@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import {
   loadMigrations,
@@ -67,6 +68,33 @@ Deno.test("a failing migration leaves the database at the previous version", () 
   assert.throws(() => migrate(db, [createProjects, broken]), MigrationError);
   assert.equal(userVersion(db), 1);
   assert.deepEqual(tableNames(db), ["projects"]);
+  db.close();
+});
+
+Deno.test("a database newer than the latest migration is refused without changes", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA user_version = 4");
+  assert.throws(
+    () => migrate(db, [createProjects, addProjectName, createTasks]),
+    MigrationError,
+  );
+  assert.equal(userVersion(db), 4);
+  assert.deepEqual(tableNames(db), []);
+  db.close();
+});
+
+Deno.test("the bundled migrations record version 2 and create the settings table", async () => {
+  const db = new DatabaseSync(":memory:");
+  migrate(
+    db,
+    await loadMigrations(
+      fileURLToPath(
+        new URL("../../src/infrastructure/migrations", import.meta.url),
+      ),
+    ),
+  );
+  assert.equal(userVersion(db), 2);
+  assert.ok(tableNames(db).includes("settings"));
   db.close();
 });
 

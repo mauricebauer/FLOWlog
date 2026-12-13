@@ -1,18 +1,27 @@
 import assert from "node:assert/strict";
 import { createApi } from "../../src/presentation/api.ts";
 import { ProjectUseCases } from "../../src/application/project_use_cases.ts";
+import { SettingsUseCases } from "../../src/application/settings_use_cases.ts";
 import { TaskUseCases } from "../../src/application/task_use_cases.ts";
 import { TodayQuery } from "../../src/application/today_query.ts";
+import { BrowserUnavailableError } from "../../src/application/ports.ts";
 import { parseCalendarDate } from "../../src/domain/calendar_date.ts";
 import {
   FixedClock,
   InMemoryOccurrenceRepository,
   InMemoryProjectRepository,
+  InMemorySettingsRepository,
   InMemoryTaskRepository,
   InMemoryTransactions,
+  RecordingTicketOpener,
 } from "../support/in_memory.ts";
 
-function setup() {
+interface SetupOptions {
+  settings?: InMemorySettingsRepository;
+  opener?: { open(url: string): Promise<void> };
+}
+
+function setup(options: SetupOptions = {}) {
   const projects = new InMemoryProjectRepository();
   const tasks = new InMemoryTaskRepository();
   const occurrences = new InMemoryOccurrenceRepository();
@@ -36,6 +45,11 @@ function setup() {
       clock,
     }),
     today: new TodayQuery({ projects, tasks, occurrences, clock }),
+    settings: new SettingsUseCases({
+      settings: options.settings ?? new InMemorySettingsRepository(),
+      transactions,
+    }),
+    tickets: options.opener ?? new RecordingTicketOpener(),
   });
 }
 
@@ -276,4 +290,93 @@ Deno.test("unknown routes return 404 and malformed JSON returns 400", async () =
   const malformed = await call(handler, "POST", "/api/projects", "{not json");
   assert.equal(malformed.status, 400);
   assert.equal((await json(malformed)).error.code, "invalid_json");
+});
+
+Deno.test("GET /api/settings returns the theme and Jira base address, with defaults before anything is saved", async () => {
+  const handler = setup();
+  assert.deepEqual(
+    await json(await call(handler, "GET", "/api/settings")),
+    { theme: "system", jiraBaseUrl: null },
+  );
+});
+
+Deno.test("PATCH /api/settings rejects a non-https Jira address with 400 and keeps the previous address", async () => {
+  const handler = setup();
+  await call(handler, "PATCH", "/api/settings", {
+    jiraBaseUrl: "https://acme.atlassian.net/browse/",
+  });
+  const rejected = await call(handler, "PATCH", "/api/settings", {
+    jiraBaseUrl: "http://acme.atlassian.net/browse/",
+  });
+  assert.equal(rejected.status, 400);
+  assert.equal((await json(rejected)).error.code, "validation_error");
+  assert.equal(
+    (await json(await call(handler, "GET", "/api/settings"))).jiraBaseUrl,
+    "https://acme.atlassian.net/browse/",
+  );
+});
+
+Deno.test("settings saved through PATCH persist across a new API instance", async () => {
+  const settings = new InMemorySettingsRepository();
+  await call(setup({ settings }), "PATCH", "/api/settings", {
+    theme: "dark",
+    jiraBaseUrl: "https://acme.atlassian.net/browse",
+  });
+  const restarted = await json(
+    await call(setup({ settings }), "GET", "/api/settings"),
+  );
+  assert.deepEqual(restarted, {
+    theme: "dark",
+    jiraBaseUrl: "https://acme.atlassian.net/browse/",
+  });
+});
+
+Deno.test("POST /api/jira/open opens the ticket under the saved base address", async () => {
+  const opener = new RecordingTicketOpener();
+  const handler = setup({ opener });
+  await call(handler, "PATCH", "/api/settings", {
+    jiraBaseUrl: "https://acme.atlassian.net/browse/",
+  });
+  const response = await call(handler, "POST", "/api/jira/open", {
+    ticket: "CRA-123",
+  });
+  assert.equal(response.status, 204);
+  assert.deepEqual(opener.opened, [
+    "https://acme.atlassian.net/browse/CRA-123",
+  ]);
+});
+
+Deno.test("POST /api/jira/open returns 409 when no base address is set and 400 for a malformed ticket", async () => {
+  const opener = new RecordingTicketOpener();
+  const handler = setup({ opener });
+  const noBase = await call(handler, "POST", "/api/jira/open", {
+    ticket: "CRA-123",
+  });
+  assert.equal(noBase.status, 409);
+  assert.equal((await json(noBase)).error.code, "jira_base_url_missing");
+
+  await call(handler, "PATCH", "/api/settings", {
+    jiraBaseUrl: "https://acme.atlassian.net/browse/",
+  });
+  const malformed = await call(handler, "POST", "/api/jira/open", {
+    ticket: "cra-123",
+  });
+  assert.equal(malformed.status, 400);
+  assert.deepEqual(opener.opened, []);
+});
+
+Deno.test("POST /api/jira/open returns 502 when the browser cannot be opened", async () => {
+  const handler = setup({
+    opener: {
+      open: () => Promise.reject(new BrowserUnavailableError("no browser")),
+    },
+  });
+  await call(handler, "PATCH", "/api/settings", {
+    jiraBaseUrl: "https://acme.atlassian.net/browse/",
+  });
+  const response = await call(handler, "POST", "/api/jira/open", {
+    ticket: "CRA-123",
+  });
+  assert.equal(response.status, 502);
+  assert.equal((await json(response)).error.code, "browser_unavailable");
 });

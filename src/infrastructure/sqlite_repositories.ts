@@ -14,6 +14,7 @@ import { Task, type TaskOccurrence, type TaskStatus } from "../domain/task.ts";
 import type {
   OccurrenceRepository,
   ProjectRepository,
+  SettingsRepository,
   TaskRepository,
   Transactions,
 } from "../application/ports.ts";
@@ -247,6 +248,34 @@ export class SqliteTransactions implements Transactions {
       }
       throw error;
     }
+  }
+}
+
+export class SqliteSettingsRepository implements SettingsRepository {
+  readonly #get;
+  readonly #set;
+  readonly #delete;
+
+  constructor(db: DatabaseSync) {
+    this.#get = db.prepare("SELECT value FROM settings WHERE key = ?");
+    this.#set = db.prepare(`
+      INSERT INTO settings (key, value) VALUES (?, ?)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value
+    `);
+    this.#delete = db.prepare("DELETE FROM settings WHERE key = ?");
+  }
+
+  get(key: string): string | null {
+    const row = this.#get.get(key) as { value: string } | undefined;
+    return row?.value ?? null;
+  }
+
+  set(key: string, value: string): void {
+    this.#set.run(key, value);
+  }
+
+  delete(key: string): void {
+    this.#delete.run(key);
   }
 }
 

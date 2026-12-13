@@ -26,6 +26,19 @@ interface DeletionImpact {
   occurrences: number;
 }
 
+interface SettingsDto {
+  theme: "light" | "dark" | "system";
+  jiraBaseUrl: string | null;
+}
+
+interface TaskDto {
+  id: string;
+  title: string;
+  description: string | null;
+  projectId: string | null;
+  jiraTicket: string | null;
+}
+
 interface ConfirmOptions {
   title: string;
   message: string;
@@ -71,11 +84,11 @@ const els = {
   completed: byId<HTMLUListElement>("completed"),
   dayInput: byId<HTMLInputElement>("day-input"),
   status: byId<HTMLParagraphElement>("status"),
-  themeToggle: byId<HTMLButtonElement>("theme-toggle"),
   taskDialog: byId<HTMLDialogElement>("task-dialog"),
   taskForm: byId<HTMLFormElement>("task-form"),
   taskProject: byId<HTMLSelectElement>("task-project"),
   taskError: byId<HTMLParagraphElement>("task-error"),
+  taskDialogTitle: byId<HTMLHeadingElement>("task-dialog-title"),
   projectsDialog: byId<HTMLDialogElement>("projects-dialog"),
   projectList: byId<HTMLUListElement>("project-list"),
   showArchived: byId<HTMLInputElement>("show-archived"),
@@ -93,12 +106,21 @@ const els = {
   scheduleDates: byId<HTMLUListElement>("schedule-dates"),
   scheduleForm: byId<HTMLFormElement>("schedule-form"),
   scheduleError: byId<HTMLParagraphElement>("schedule-error"),
+  settingsDialog: byId<HTMLDialogElement>("settings-dialog"),
+  settingsError: byId<HTMLParagraphElement>("settings-error"),
+  jiraBaseUrl: byId<HTMLInputElement>("jira-base-url"),
 };
+
+const themeInputs = [
+  ...document.querySelectorAll<HTMLInputElement>('input[name="theme"]'),
+];
 
 let selectedDate: CalendarDate = calendarDateOf(new Date());
 let editingProjectId: string | null = null;
 let pendingConfirm: (() => Promise<void>) | null = null;
 let scheduleTaskId: string | null = null;
+let editingTask: TaskDto | null = null;
+let savedSettings: SettingsDto = { theme: "system", jiraBaseUrl: null };
 
 async function api<T>(
   method: string,
@@ -155,17 +177,31 @@ function formOptional(form: HTMLFormElement, name: string): string | null {
   return value === "" ? null : value;
 }
 
+function setFormField(
+  form: HTMLFormElement,
+  name: string,
+  value: string,
+): void {
+  (form.elements.namedItem(name) as
+    | HTMLInputElement
+    | HTMLTextAreaElement
+    | HTMLSelectElement).value = value;
+}
+
 async function loadToday(): Promise<void> {
   const view = await api<TodayDto>("GET", `/api/today?date=${selectedDate}`);
+  const options = { linkTickets: savedSettings.jiraBaseUrl !== null };
   els.planned.innerHTML = renderTaskList(
     view.planned,
     selectedDate,
     "Nothing planned for this day.",
+    options,
   );
   els.completed.innerHTML = renderTaskList(
     view.completed,
     selectedDate,
     "Nothing completed on this day.",
+    options,
   );
   els.dayInput.value = selectedDate;
 }
@@ -175,29 +211,67 @@ function setDate(date: CalendarDate): void {
   loadToday().catch(reportError);
 }
 
-async function openTaskDialog(): Promise<void> {
+async function openTaskDialog(task?: TaskDto): Promise<void> {
   const projects = await api<ProjectDto[]>("GET", "/api/projects");
+  // The task's own project may be archived, and archived projects are not in the list above.
+  const current = task?.projectId
+    ? await api<ProjectDto>("GET", `/api/projects/${task.projectId}`)
+    : null;
+  const options = current && !projects.some((p) => p.id === current.id)
+    ? [...projects, current]
+    : projects;
+  editingTask = task ?? null;
   els.taskForm.reset();
   els.taskProject.replaceChildren(
     new Option("No project", ""),
-    ...projects.map((project) => new Option(project.name, project.id)),
+    ...options.map((project) =>
+      new Option(
+        project.status === "archived"
+          ? `${project.name} (archived)`
+          : project.name,
+        project.id,
+      )
+    ),
   );
+  if (task) {
+    setFormField(els.taskForm, "title", task.title);
+    setFormField(els.taskForm, "description", task.description ?? "");
+    setFormField(els.taskForm, "jiraTicket", task.jiraTicket ?? "");
+    setFormField(els.taskForm, "projectId", task.projectId ?? "");
+  }
+  els.taskDialogTitle.textContent = task ? "Edit task" : "New task";
   els.taskError.hidden = true;
   els.taskDialog.showModal();
   (els.taskForm.elements.namedItem("title") as HTMLInputElement | null)
     ?.focus();
 }
 
+async function openTaskForEdit(taskId: string): Promise<void> {
+  await openTaskDialog(await api<TaskDto>("GET", `/api/tasks/${taskId}`));
+}
+
 async function saveTask(): Promise<void> {
   const form = els.taskForm;
+  const projectId = formOptional(form, "projectId");
+  const fields = {
+    title: formText(form, "title"),
+    description: formOptional(form, "description"),
+    jiraTicket: formOptional(form, "jiraTicket"),
+  };
   try {
-    await api("POST", "/api/tasks", {
-      title: formText(form, "title"),
-      description: formOptional(form, "description"),
-      projectId: formOptional(form, "projectId"),
-      jiraTicket: formOptional(form, "jiraTicket"),
-      date: selectedDate,
-    });
+    if (editingTask) {
+      // The server rejects moving a task into an archived project, so send the project only when it changed.
+      const changes = projectId === editingTask.projectId
+        ? fields
+        : { ...fields, projectId };
+      await api("PATCH", `/api/tasks/${editingTask.id}`, changes);
+    } else {
+      await api("POST", "/api/tasks", {
+        ...fields,
+        projectId,
+        date: selectedDate,
+      });
+    }
     els.taskDialog.close();
     await loadToday();
   } catch (error) {
@@ -327,9 +401,20 @@ async function renderScheduleDates(): Promise<void> {
     : dates.map((date) =>
       `<li class="project-row">
         <span class="project-name">${escapeHtml(date)}</span>
-        <button type="button" data-action="unschedule-date" data-date="${
+      <button type="button" class="ghost icon-button icon-danger"
+        data-action="unschedule-date" data-date="${escapeHtml(date)}"
+        aria-label="Remove ${escapeHtml(date)}" title="Remove ${
         escapeHtml(date)
-      }">Remove</button>
+      }">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+          fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"></path>
+          <path d="M8 6V4h8v2"></path>
+          <path d="M5 6l1 14h12l1-14"></path>
+          <path d="M10 11v6M14 11v6"></path>
+        </svg>
+      </button>
       </li>`
     ).join("");
 }
@@ -409,33 +494,106 @@ function focusKind(): FocusKind {
   return "other";
 }
 
-function effectiveTheme(): "light" | "dark" {
-  const explicit = document.documentElement.dataset.theme;
-  if (explicit === "light" || explicit === "dark") {
-    return explicit;
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong.";
+}
+
+function applyTheme(theme: SettingsDto["theme"]): void {
+  if (theme === "system") {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = theme;
   }
-  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function renderThemeToggle(): void {
-  els.themeToggle.textContent = effectiveTheme() === "dark"
-    ? "Light mode"
-    : "Dark mode";
-}
-
-function toggleTheme(): void {
-  const next = effectiveTheme() === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem(THEME_KEY, next);
-  renderThemeToggle();
-}
-
-function applyStoredTheme(): void {
-  const stored = localStorage.getItem(THEME_KEY);
-  if (stored === "light" || stored === "dark") {
-    document.documentElement.dataset.theme = stored;
+function showThemeChoice(): void {
+  for (const input of themeInputs) {
+    input.checked = input.value === savedSettings.theme;
   }
-  renderThemeToggle();
+}
+
+function showJiraBaseUrl(): void {
+  els.jiraBaseUrl.value = savedSettings.jiraBaseUrl ?? "";
+}
+
+function showSettingsError(message: string): void {
+  els.settingsError.textContent = message;
+  els.settingsError.hidden = false;
+}
+
+function openSettings(): void {
+  showThemeChoice();
+  showJiraBaseUrl();
+  els.settingsError.hidden = true;
+  els.settingsDialog.showModal();
+}
+
+async function saveTheme(theme: string): Promise<void> {
+  try {
+    savedSettings = await api<SettingsDto>("PATCH", "/api/settings", { theme });
+  } catch (error) {
+    showThemeChoice();
+    showSettingsError(`Could not save the theme: ${errorText(error)}`);
+    return;
+  }
+  applyTheme(savedSettings.theme);
+  els.settingsError.hidden = true;
+}
+
+async function saveJiraBaseUrl(): Promise<void> {
+  const value = els.jiraBaseUrl.value.trim();
+  if (value === (savedSettings.jiraBaseUrl ?? "")) {
+    return;
+  }
+  try {
+    savedSettings = await api<SettingsDto>("PATCH", "/api/settings", {
+      jiraBaseUrl: value === "" ? null : value,
+    });
+  } catch (error) {
+    showJiraBaseUrl();
+    showSettingsError(
+      `Could not save the Jira base address: ${errorText(error)}`,
+    );
+    return;
+  }
+  showJiraBaseUrl();
+  els.settingsError.hidden = true;
+  await loadToday();
+}
+
+async function openTicket(ticket: string): Promise<void> {
+  try {
+    await api("POST", "/api/jira/open", { ticket });
+  } catch (error) {
+    reportError(new Error(`Could not open ${ticket}: ${errorText(error)}`));
+  }
+}
+
+// Carries the theme from browser storage over once, when the server has none yet.
+async function loadSettings(): Promise<void> {
+  savedSettings = await api<SettingsDto>("GET", "/api/settings");
+  if (savedSettings.theme !== "system") {
+    return;
+  }
+  const legacy = localStorage.getItem(THEME_KEY);
+  if (legacy === "light" || legacy === "dark") {
+    savedSettings = await api<SettingsDto>("PATCH", "/api/settings", {
+      theme: legacy,
+    });
+  }
+  localStorage.removeItem(THEME_KEY);
+}
+
+async function start(): Promise<void> {
+  clearStatus();
+  try {
+    await loadSettings();
+  } catch (error) {
+    reportError(error);
+  }
+  applyTheme(savedSettings.theme);
+  document.body.hidden = false;
+  await loadToday();
 }
 
 els.taskForm.addEventListener("submit", (event) => {
@@ -487,6 +645,10 @@ for (const list of [els.planned, els.completed]) {
       const title = button.closest("li")?.querySelector(".task-title")
         ?.textContent ?? "";
       openSchedule(button.dataset.taskId ?? "", title).catch(reportError);
+    } else if (button?.dataset.action === "open-ticket") {
+      void openTicket(button.dataset.ticket ?? "");
+    } else if (button?.dataset.action === "edit-task") {
+      openTaskForEdit(button.dataset.taskId ?? "").catch(reportError);
     }
   });
 }
@@ -558,7 +720,20 @@ els.dayInput.addEventListener("change", () => {
   }
 });
 
-els.themeToggle.addEventListener("click", toggleTheme);
+byId<HTMLButtonElement>("settings-open").addEventListener(
+  "click",
+  openSettings,
+);
+
+for (const input of themeInputs) {
+  input.addEventListener("change", () => {
+    void saveTheme(input.value);
+  });
+}
+
+els.jiraBaseUrl.addEventListener("change", () => {
+  saveJiraBaseUrl().catch(reportError);
+});
 
 for (
   const button of document.querySelectorAll<HTMLButtonElement>("[data-close]")
@@ -575,6 +750,7 @@ function topmostOpenDialog(): HTMLDialogElement | null {
     els.scheduleDialog,
     els.taskDialog,
     els.projectsDialog,
+    els.settingsDialog,
   ];
   return stack.find((dialog) => dialog.open) ?? null;
 }
@@ -611,6 +787,4 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-applyStoredTheme();
-clearStatus();
-loadToday().catch(reportError);
+start().catch(reportError);

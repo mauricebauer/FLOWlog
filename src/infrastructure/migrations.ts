@@ -16,7 +16,13 @@ export function migrate(
   migrations: readonly Migration[],
 ): number {
   const ordered = [...migrations].sort((a, b) => a.version - b.version);
+  const latest = ordered.at(-1)?.version ?? 0;
   let current = currentVersion(db);
+  if (current > latest) {
+    throw new MigrationError(
+      `This database was created by a newer version of FLOWlog (schema version ${current}; this version supports up to ${latest}). Update FLOWlog to open it.`,
+    );
+  }
   for (const migration of ordered) {
     if (migration.version <= current) {
       continue;

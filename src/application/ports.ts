@@ -31,6 +31,18 @@ export interface Transactions {
   run<T>(work: () => T): T;
 }
 
+export interface SettingsRepository {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  delete(key: string): void;
+}
+
+export interface TicketOpener {
+  open(url: string): Promise<void>;
+}
+
+export class BrowserUnavailableError extends Error {}
+
 export interface Clock {
   today(): CalendarDate;
   now(): Date;

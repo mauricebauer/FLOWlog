@@ -46,6 +46,12 @@ FLOWlog is a greenfield Deno Desktop app for Windows. The user's stated constrai
 - Migrations are numbered SQL files (`NNNN_<name>.sql`) in `src/infrastructure/migrations/`, committed to the repo and applied in ascending order at startup. Each file runs in its own transaction together with `PRAGMA user_version = N`, so a failed migration rolls back and leaves the version unchanged. No migration tool is used.
 - `PRAGMA foreign_keys = ON` is set on every connection, outside any transaction, because the project delete cascade depends on it.
 
+### Spike outcome
+- Verified in a compiled `deno desktop` webview build for Windows (`--target x86_64-pc-windows-msvc`): the window renders, `node:sqlite` creates the database under `%APPDATA%\FLOWlog\`, a plain SQL query runs, and a `0001` schema applied in `BEGIN`/`COMMIT` sets `PRAGMA user_version` with `PRAGMA foreign_keys = ON` active. `node:sqlite` stays the persistence approach; the `@db/sqlite` fallback is not needed.
+- Compiled apps only receive the permissions given at compile time. Without `--allow-env --allow-read --allow-write` the app fails with `NotCapable`, so the build task must pass these flags.
+- `deno desktop` writes a folder `<name>.exe\` containing the launcher `<name>.exe.exe` and the runtime `<name>.exe.dll`. No `denort.dll` is produced.
+- No blockers. A runtime error in the compiled app is reported as an uncaught desktop error, and the launcher still exits with code 0.
+
 ### Domain rules
 - Every project, task, and occurrence has an application-generated primary key: `crypto.randomUUID()`, stored as `TEXT`. Jira keys and tickets are optional attributes and never identify records. Jira key uniqueness is not enforced, so projects may share a key. Project names are unique.
 - Project names are unique after trimming surrounding whitespace and ignoring case. Renames follow the same rule.

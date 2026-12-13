@@ -34,5 +34,5 @@ Out of scope for this change: time entries (worklog), daily notes (journal), Jir
 
 - New Deno project with `deno.json` tasks, `deno fmt`, `deno lint`, `deno check`, `deno test --coverage`, `deno audit`, and `deno outdated`.
 - New GitHub Actions workflow running the same quality gates on Linux and cross-compiling the Windows app with `deno desktop`.
-- Runtime dependencies are limited to `drizzle-orm` (node-sqlite driver) unless the spike shows it is unsuitable; `drizzle-kit` is development-only for generating migrations.
+- No runtime dependencies beyond Deno's built-in libraries. Data access uses plain SQL, and migrations are plain SQL files applied by the app itself. No ORM or migration tool is added.
 - No UI framework: vanilla TypeScript with a small render helper.

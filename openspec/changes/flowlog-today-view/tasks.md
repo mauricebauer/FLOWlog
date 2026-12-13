@@ -10,7 +10,7 @@
 ## 2. Platform spike
 
 - [ ] 2.1 Build a minimal `deno desktop` app that opens a WebView window and creates a SQLite file under `%APPDATA%\FLOWlog\` using `node:sqlite`; verify the file exists after launch and the window renders
-- [ ] 2.2 Run a Drizzle query and a migration from the same build; verify both succeed inside the compiled binary
+- [ ] 2.2 Run a plain SQL query and the migration runner (applying `0001` in a transaction, with `PRAGMA foreign_keys` enabled) from the same build; verify both succeed inside the compiled binary
 - [ ] 2.3 Record the spike outcome (chosen persistence approach, any blockers) in `design.md` under Decisions; verify the section reflects the result before continuing
 
 ## 3. Domain model (TDD)
@@ -21,7 +21,7 @@
 - [ ] 3.4 Green: implement `CalendarDate` and `Project`; verify the tests from 3.3 pass
 - [ ] 3.5 Red: write failing tests for `Task` (non-empty title, Open/Done, `complete` sets `completedAt`, `reopen` clears it, completing twice keeps the time, a task may have no project, creation requires one occurrence, a ticket is validated by format but need not match the project key, moving a ticketed task keeps its ticket, identifier unchanged by edits); verify they fail
 - [ ] 3.6 Green: implement `Task` and `TaskOccurrence` (unique per task and date, at least one occurrence per task, removing the last occurrence only through confirmed task deletion); verify the tests from 3.5 pass
-- [ ] 3.7 Refactor the domain layer for shared validation and error types, with no Deno or Drizzle imports; verify all domain tests pass and `deno lint` reports no issues
+- [ ] 3.7 Refactor the domain layer for shared validation and error types, with no Deno or SQLite imports; verify all domain tests pass and `deno lint` reports no issues
 
 ## 4. Application use cases (TDD)
 
@@ -37,11 +37,11 @@
 ## 5. Local storage (TDD)
 
 - [ ] 5.1 Red: write failing tests for the migration runner (applies pending migrations in order, records `user_version`, skips when current, leaves the database at the previous version when a migration fails); verify they fail against an in-memory database
-- [ ] 5.2 Green: implement the migration runner and migration `0001` creating the schema for projects, tasks, and occurrences; verify the tests from 5.1 pass
+- [ ] 5.2 Green: implement the migration runner (applies `NNNN_<name>.sql` files in order, each in its own transaction with `PRAGMA user_version`) and migration `0001` creating the schema for projects, tasks, and occurrences; enable `PRAGMA foreign_keys` on every connection; verify the tests from 5.1 pass
 - [ ] 5.3 Red: write failing repository tests against an in-memory SQLite database running the real migrations (project CRUD and duplicate name rejection, project delete cascading to tasks and occurrences in one transaction, task CRUD and completion with and without a project, occurrence uniqueness per date, Today query); verify they fail
-- [ ] 5.4 Green: implement the Drizzle schema and SQLite repositories behind the ports from 4.1; verify the tests from 5.3 pass
+- [ ] 5.4 Green: implement the SQLite repositories with plain SQL and prepared statements behind the ports from 4.1; verify the tests from 5.3 pass
 - [ ] 5.5 Implement path resolution for `%APPDATA%\FLOWlog\flowlog.db` with folder creation on first launch; verify with a test that uses a temporary `APPDATA` directory
-- [ ] 5.6 Document the migration workflow (adding `0002+`, generating with `drizzle-kit`) in `README.md`; verify the documented steps match the migration files
+- [ ] 5.6 Document the migration workflow (adding `0002+` as numbered SQL files applied at startup) in `README.md`; verify the documented steps match the migration files
 
 ## 6. HTTP presentation (TDD)
 

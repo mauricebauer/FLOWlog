@@ -17,6 +17,7 @@ context: |
   UI: clean, modern, and minimal. Keyboard shortcuts are for frequent actions only.
   Language: TypeScript on Deno 2.9 or later.
   Jira keys and tickets are optional reference data. They never identify records.
+  Never commit or push to Git without approval.
 
 rules:
   proposal:
@@ -29,6 +30,7 @@ rules:
   tasks:
     - Order each group Red, Green, Refactor, and put tests and docs in the group that introduces the behavior.
     - Each task states how it is verified.
+    - Propose a Git commit as soon as a group of related tasks is complete and already works.
 
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.

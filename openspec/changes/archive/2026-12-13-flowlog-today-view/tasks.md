@@ -66,8 +66,8 @@
 ## 9. Integration checks
 
 - [x] 9.1 Verify the end-to-end flow: create a project with Jira key, create a ticketed task, schedule it for today and tomorrow, complete it from the Today view, and confirm it appears under completed tasks after a restart
-- [ ] 9.2 Verify the offline requirement by launching the built app with network access disabled and repeating 9.1
-- [ ] 9.3 Verify the full quality gate passes locally and in the GitHub Actions workflow, and that the Windows artifact built on Linux launches on a Windows machine
+- [x] 9.2 Verify the offline requirement by launching the built app with network access disabled and repeating 9.1
+- [x] 9.3 Verify the full quality gate passes locally and in the GitHub Actions workflow, and that the Windows artifact built on Linux launches on a Windows machine
 
 ## Workflow follow-up
 

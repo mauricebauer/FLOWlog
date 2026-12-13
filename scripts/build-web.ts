@@ -1,25 +1,24 @@
 // Bundles the browser UI and copies its static files into dist/web.
+// Uses esbuild directly: `deno bundle` fails on Linux CI with an empty cache (denoland/deno#31406).
+import * as esbuild from "esbuild";
+import { fileURLToPath } from "node:url";
+
 const root = new URL("../", import.meta.url);
 const source = new URL("src/presentation/web/", root);
 const output = new URL("dist/web/", root);
 
 await Deno.mkdir(output, { recursive: true });
 
-const bundle = await new Deno.Command(Deno.execPath(), {
-  args: [
-    "bundle",
-    "--platform",
-    "browser",
-    "--output",
-    new URL("app.js", output).pathname.replace(/^\//, ""),
-    new URL("app.ts", source).pathname.replace(/^\//, ""),
-  ],
-  cwd: new URL("./", root),
-  stdout: "inherit",
-  stderr: "inherit",
-}).output();
-if (!bundle.success) {
-  Deno.exit(bundle.code);
+try {
+  await esbuild.build({
+    entryPoints: [fileURLToPath(new URL("app.ts", source))],
+    outfile: fileURLToPath(new URL("app.js", output)),
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+  });
+} finally {
+  esbuild.stop();
 }
 
 for (const file of ["index.html", "styles.css"]) {

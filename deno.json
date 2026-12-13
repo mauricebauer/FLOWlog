@@ -2,6 +2,9 @@
   "compilerOptions": {
     "lib": ["deno.ns", "dom", "dom.iterable", "esnext"]
   },
+  "imports": {
+    "esbuild": "npm:esbuild@0.25.5"
+  },
   "fmt": {
     "exclude": [".agents/", "openspec/", "coverage/", "dist/"]
   },

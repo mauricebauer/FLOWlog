@@ -15,7 +15,7 @@ context: |
   Quality gates: fmt check, lint, check, test with coverage, audit, and outdated must pass in CI.
   The Windows build is cross-compiled on Linux, so Windows runtime checks are manual tasks.
   UI: clean, modern, and minimal. Keyboard shortcuts are for frequent actions only.
-  Language: TypeScript on Deno 2.9 or later.
+  Language: TypeScript on Deno 2.9 or later. Use deno test for tests. Prefer Deno builtin libs & utilities over third-party ones.
   Jira keys and tickets are optional reference data. They never identify records.
   Never commit or push to Git without approval.
 

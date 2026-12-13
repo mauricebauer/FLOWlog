@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "lib": ["deno.ns", "dom", "dom.iterable", "esnext"]
+  },
+  "fmt": {
+    "exclude": [".agents/", "openspec/", "coverage/", "dist/"]
+  },
+  "lint": {
+    "exclude": [".agents/", "openspec/", "coverage/", "dist/"]
+  },
+  "desktop": {
+    "app": {
+      "name": "FLOWlog",
+      "identifier": "com.flowlog.app"
+    },
+    "backend": "webview",
+    "output": {
+      "windows": "./dist/FLOWlog"
+    }
+  },
+  "tasks": {
+    "fmt": "deno fmt",
+    "lint": "deno lint",
+    "check": "deno check src scripts",
+    "web": "deno run -A scripts/build-web.ts",
+    "dev": "deno task web && deno run --allow-env --allow-read --allow-write --allow-net src/main.ts",
+    "test": "deno test --allow-env --allow-read --allow-write",
+    "coverage": "deno test --allow-env --allow-read --allow-write --coverage=coverage && deno coverage coverage --lcov --output=coverage/lcov.info && deno run --allow-read scripts/coverage-threshold.ts coverage/lcov.info 80",
+    "audit": "deno audit",
+    "outdated": "deno outdated",
+    "build": "deno task web && deno desktop --target x86_64-pc-windows-msvc --allow-env --allow-read --allow-write --include dist/web --include src/infrastructure/migrations src/main.ts"
+  }
+}

@@ -35,6 +35,24 @@ Use `deno task fmt` without `--check` to format the code.
   `dist\FLOWlog\FLOWlog.exe`.
 - The database is stored at `%APPDATA%\FLOWlog\flowlog.db` and is created on
   first launch.
+- If the database was created by a newer version of FLOWlog, the app shows an
+  alert asking you to update FLOWlog and exits without changing the file.
+
+## Settings
+
+Open the settings dialog with the gear icon at the top right of the header. Each
+change is saved as soon as you make it and is kept after you restart.
+
+- **Theme:** choose `Light`, `Dark`, or `System`. `System` is the default and
+  follows the light or dark setting of Windows.
+- **Jira base address:** enter the part of the Jira URL that comes before the
+  ticket key, for example `https://acme.atlassian.net/browse/`. It must start
+  with `https://`. A missing trailing slash is added for you. Clear the field to
+  remove the address.
+
+With a Jira base address set, a task's ticket (for example `CRA-123`) is a
+button that opens the ticket in your default browser. Without one, the ticket is
+shown as plain text. Project Jira keys are never links.
 
 ## TDD workflow
 

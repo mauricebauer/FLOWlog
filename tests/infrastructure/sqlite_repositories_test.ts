@@ -9,6 +9,7 @@ import { TodayQuery } from "../../src/application/today_query.ts";
 import {
   SqliteOccurrenceRepository,
   SqliteProjectRepository,
+  SqliteSettingsRepository,
   SqliteTaskRepository,
   SqliteTransactions,
 } from "../../src/infrastructure/sqlite_repositories.ts";
@@ -35,8 +36,22 @@ function repositories(db: DatabaseSync) {
     tasks: new SqliteTaskRepository(db),
     occurrences: new SqliteOccurrenceRepository(db),
     transactions: new SqliteTransactions(db),
+    settings: new SqliteSettingsRepository(db),
   };
 }
+
+Deno.test("settings are set, read, overwritten, and cleared", async () => {
+  const db = await openMigratedDatabase();
+  const { settings } = repositories(db);
+  assert.equal(settings.get("theme"), null);
+  settings.set("theme", "dark");
+  assert.equal(settings.get("theme"), "dark");
+  settings.set("theme", "light");
+  assert.equal(settings.get("theme"), "light");
+  settings.delete("theme");
+  assert.equal(settings.get("theme"), null);
+  db.close();
+});
 
 Deno.test("project CRUD persists changes and lists by status", async () => {
   const db = await openMigratedDatabase();

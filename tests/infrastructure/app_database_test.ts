@@ -12,7 +12,7 @@ Deno.test("first launch creates the FLOWlog folder and a database at the current
   const appData = await Deno.makeTempDir();
   try {
     const db = await openAppDatabase(appData);
-    assert.equal(userVersion(db), 1);
+    assert.equal(userVersion(db), 2);
     const tables = db.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
     ).all();

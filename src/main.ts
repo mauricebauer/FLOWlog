@@ -1,15 +1,19 @@
 import { ProjectUseCases } from "./application/project_use_cases.ts";
+import { SettingsUseCases } from "./application/settings_use_cases.ts";
 import { TaskUseCases } from "./application/task_use_cases.ts";
 import type { Clock } from "./application/ports.ts";
 import { TodayQuery } from "./application/today_query.ts";
 import { calendarDateOf } from "./domain/calendar_date.ts";
+import { MigrationError } from "./infrastructure/migrations.ts";
 import { openAppDatabase } from "./infrastructure/app_database.ts";
 import {
   SqliteOccurrenceRepository,
   SqliteProjectRepository,
+  SqliteSettingsRepository,
   SqliteTaskRepository,
   SqliteTransactions,
 } from "./infrastructure/sqlite_repositories.ts";
+import { RundllTicketOpener } from "./infrastructure/ticket_opener.ts";
 import { createApi } from "./presentation/api.ts";
 import { createStaticHandler } from "./presentation/static.ts";
 
@@ -20,7 +24,15 @@ if (!appData) {
   );
 }
 
-const db = await openAppDatabase(appData);
+const db = await openAppDatabase(appData).catch((error: unknown) => {
+  if (error instanceof MigrationError) {
+    console.error(error.message);
+    // Deno Desktop shows alert() as a native dialog; plain deno run does not provide it.
+    globalThis.alert?.(error.message);
+    Deno.exit(1);
+  }
+  throw error;
+});
 const projects = new SqliteProjectRepository(db);
 const tasks = new SqliteTaskRepository(db);
 const occurrences = new SqliteOccurrenceRepository(db);
@@ -40,6 +52,11 @@ const handleApi = createApi({
     clock,
   }),
   today: new TodayQuery({ projects, tasks, occurrences, clock }),
+  settings: new SettingsUseCases({
+    settings: new SqliteSettingsRepository(db),
+    transactions,
+  }),
+  tickets: new RundllTicketOpener(),
 });
 const handleWeb = createStaticHandler(new URL("../dist/web/", import.meta.url));
 

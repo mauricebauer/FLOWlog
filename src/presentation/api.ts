@@ -16,11 +16,19 @@ import type {
   TaskUseCases,
 } from "../application/task_use_cases.ts";
 import type { TaskView, TodayQuery } from "../application/today_query.ts";
+import type { SettingsUseCases } from "../application/settings_use_cases.ts";
+import {
+  BrowserUnavailableError,
+  type TicketOpener,
+} from "../application/ports.ts";
+import { parseJiraTicket } from "../domain/jira.ts";
 
 export interface ApiDeps {
   projects: ProjectUseCases;
   tasks: TaskUseCases;
   today: TodayQuery;
+  settings: SettingsUseCases;
+  tickets: TicketOpener;
 }
 
 type Body = Record<string, unknown>;
@@ -46,7 +54,7 @@ export function createApi(
   };
 }
 
-function route(deps: ApiDeps, request: Request): Response | Promise<Response> {
+async function route(deps: ApiDeps, request: Request): Promise<Response> {
   const url = new URL(request.url);
   const [root, resource, id, action, extra] = url.pathname.split("/").filter(
     Boolean,
@@ -64,6 +72,20 @@ function route(deps: ApiDeps, request: Request): Response | Promise<Response> {
       planned: view.planned.map(taskViewJson),
       completed: view.completed.map(taskViewJson),
     });
+  }
+  if (resource === "settings" && !id && request.method === "GET") {
+    return json(deps.settings.get());
+  }
+  if (resource === "settings" && !id && request.method === "PATCH") {
+    const body = await readBody(request);
+    return json(deps.settings.update({
+      theme: field(body, "theme"),
+      jiraBaseUrl: field(body, "jiraBaseUrl", true),
+    }));
+  }
+  if (resource === "jira" && id === "open" && request.method === "POST") {
+    await openTicket(deps, await readBody(request));
+    return noContent();
   }
   if (resource === "projects") {
     return projectRoute(
@@ -221,6 +243,18 @@ function requiredText(body: Body, key: string): string {
   return value;
 }
 
+async function openTicket(deps: ApiDeps, body: Body): Promise<void> {
+  const ticket = parseJiraTicket(requiredText(body, "ticket"));
+  const baseUrl = deps.settings.get().jiraBaseUrl;
+  if (baseUrl === null) {
+    throw new ConflictError(
+      "Set a Jira base address in settings to open tickets",
+      "jira_base_url_missing",
+    );
+  }
+  await deps.tickets.open(`${baseUrl}${ticket}`);
+}
+
 function requiredDate(body: Body, key: string) {
   return parseCalendarDate(requiredText(body, key));
 }
@@ -319,6 +353,9 @@ function errorResponse(error: unknown): Response {
   }
   if (error instanceof ConflictError) {
     return errorJson(409, error.code, error.message);
+  }
+  if (error instanceof BrowserUnavailableError) {
+    return errorJson(502, "browser_unavailable", error.message);
   }
   console.error(error);
   return errorJson(500, "internal_error", "Unexpected error");

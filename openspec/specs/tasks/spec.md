@@ -18,7 +18,7 @@ The system SHALL allow the user to create a task with a non-empty title, an opti
 - **THEN** the system stores the task with no project, status Open, and an occurrence on today's date
 
 #### Scenario: Archived projects are not offered for a task
-- **WHEN** the user opens the project picker while creating or editing a task
+- **WHEN** the user opens the project picker while creating a task
 - **THEN** archived projects are not listed
 
 #### Scenario: Reject an empty title
@@ -87,11 +87,15 @@ The system SHALL allow the user to link a task to one or more calendar dates. Ea
 - **THEN** the task and its occurrence are unchanged
 
 ### Requirement: Edit a task
-The system SHALL allow the user to change a task's title, description, project, and Jira ticket. Moving a task to another project, or removing its project, MUST keep its occurrences, completion state, and Jira ticket. A task MUST NOT be moved into an archived project.
+The system SHALL allow the user to change a task's title, description, project, and Jira ticket. Moving a task to another project, or removing its project, MUST keep its occurrences, completion state, and Jira ticket. A task MUST NOT be moved into an archived project. A task that already belongs to an archived project MAY keep it, and the project picker MUST show that project marked as archived.
 
 #### Scenario: Move a task into an archived project
 - **WHEN** the user moves a task to a project that is archived
 - **THEN** the system rejects the move and the task keeps its current project
+
+#### Scenario: Keep the archived project of a task being edited
+- **WHEN** the user edits a task whose project is archived and does not change the project
+- **THEN** the picker shows that project marked as archived, and the task keeps it
 
 #### Scenario: Move a task to another project
 - **WHEN** the user moves an open task with an occurrence on 2026-12-14 to another project
@@ -104,3 +108,14 @@ The system SHALL allow the user to change a task's title, description, project, 
 #### Scenario: Remove a task's project
 - **WHEN** the user removes the project from a task that has an occurrence on 2026-12-14
 - **THEN** the task has no project and keeps its occurrence on 2026-12-14
+
+### Requirement: Remove a date from the schedule dialog
+The schedule dialog SHALL list each date a task is scheduled on. Each date MUST have a trash icon button with the accessible name "Remove" followed by the date. Activating it MUST remove that occurrence, subject to the confirmation rule for a task's last occurrence.
+
+#### Scenario: Remove one of two dates
+- **WHEN** the user activates the trash icon button for 2026-12-15 in the schedule dialog of a task scheduled on 2026-12-14 and 2026-12-15
+- **THEN** the task remains scheduled on 2026-12-14
+
+#### Scenario: Remove the last date
+- **WHEN** the user activates the trash icon button for the only date of a task
+- **THEN** the system asks for confirmation before deleting the task

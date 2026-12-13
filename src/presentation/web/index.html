@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FLOWlog</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>FLOWlog</h1>
+      <div class="header-actions">
+        <button type="button" id="projects-open" class="ghost">Projects</button>
+        <button type="button" id="theme-toggle" class="ghost">Dark mode</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="day-bar" aria-label="Day">
+        <div class="day-nav">
+          <button type="button" id="prev-day" class="ghost"
+            aria-label="Previous day">&lsaquo;</button>
+          <input type="date" id="day-input" aria-label="Selected date">
+          <button type="button" id="next-day" class="ghost"
+            aria-label="Next day">&rsaquo;</button>
+          <button type="button" id="today-btn" class="ghost">Today</button>
+        </div>
+        <button type="button" id="new-task"
+          class="primary">New task <kbd>n</kbd></button>
+      </section>
+
+      <p id="status" class="status" role="alert" hidden></p>
+
+      <section>
+        <h2>Planned</h2>
+        <ul id="planned" class="task-list"></ul>
+      </section>
+
+      <section>
+        <h2>Completed</h2>
+        <ul id="completed" class="task-list"></ul>
+      </section>
+    </main>
+
+    <dialog id="task-dialog" aria-labelledby="task-dialog-title">
+      <form id="task-form" class="dialog-form">
+        <h2 id="task-dialog-title">New task</h2>
+        <label>
+          Title
+          <input type="text" name="title" required autocomplete="off">
+        </label>
+        <label>
+          Description
+          <textarea name="description" rows="3"></textarea>
+        </label>
+        <label>
+          Project
+          <select name="projectId" id="task-project">
+            <option value="">No project</option>
+          </select>
+        </label>
+        <label>
+          Jira ticket <span class="hint">optional, for example CRA-123</span>
+          <input type="text" name="jiraTicket" autocomplete="off">
+        </label>
+        <p class="form-error" id="task-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="ghost"
+            data-close="task-dialog">Cancel</button>
+          <button type="submit" class="primary">Save task</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="projects-dialog" aria-labelledby="projects-dialog-title">
+      <div class="dialog-form">
+        <div class="dialog-title-row">
+          <h2 id="projects-dialog-title">Projects</h2>
+          <label class="inline">
+            <input type="checkbox" id="show-archived">
+            Show archived
+          </label>
+        </div>
+        <ul id="project-list" class="project-list"></ul>
+        <div class="dialog-actions">
+          <button type="button" class="ghost"
+            data-close="projects-dialog">Close</button>
+          <button type="button" class="primary"
+            id="new-project">New project</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="project-form-dialog" aria-labelledby="project-form-title">
+      <form id="project-form" class="dialog-form">
+        <h2 id="project-form-title">New project</h2>
+        <label>
+          Name
+          <input type="text" name="name" required autocomplete="off">
+        </label>
+        <label>
+          Jira key <span class="hint">optional, 2 to 10 uppercase letters or digits</span>
+          <input type="text" name="jiraKey" pattern="[A-Za-z][A-Za-z0-9]{1,9}" autocomplete="off">
+        </label>
+        <label>
+          Description
+          <textarea name="description" rows="3"></textarea>
+        </label>
+        <p class="form-error" id="project-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="ghost"
+            data-close="project-form-dialog">Cancel</button>
+          <button type="submit" class="primary">Save project</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="schedule-dialog" aria-labelledby="schedule-title">
+      <div class="dialog-form">
+        <h2 id="schedule-title">Schedule task</h2>
+        <ul id="schedule-dates" class="project-list"></ul>
+        <form id="schedule-form" class="dialog-form">
+          <label>
+            Add a date
+            <input type="date" name="date" required aria-label="Date to schedule">
+          </label>
+          <p class="form-error" id="schedule-error" role="alert" hidden></p>
+          <div class="dialog-actions">
+            <button type="button" class="ghost"
+              data-close="schedule-dialog">Close</button>
+            <button type="submit" class="primary">Add date</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+      <div class="dialog-form">
+        <h2 id="confirm-title">Confirm</h2>
+        <p id="confirm-message"></p>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="confirm-cancel"
+            autofocus>Cancel</button>
+          <button type="button" class="danger" id="confirm-ok">Delete</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

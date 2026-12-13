@@ -1,0 +1,64 @@
+schema: spec-driven
+githubCopilot:
+  cloudAgent: false
+skillsScope: project
+
+context: |
+  Product: FLOWlog is a Windows-only desktop app built with Deno Desktop (WebView backend).
+  Local-first: every feature works offline.
+  Storage: one local SQLite database. Schema changes happen only through new numbered
+  migrations, never by editing applied ones.
+  Dependencies: keep runtime dependencies minimal. A new dependency needs a task that
+  justifies it and names the alternative that was rejected.
+  Testing: strict TDD. Each implementation group is ordered Red (failing test), Green
+  (implementation), Refactor. Every task states how it is verified.
+  Quality gates: fmt check, lint, check, test with coverage, audit, and outdated must pass in CI.
+  The Windows build is cross-compiled on Linux, so Windows runtime checks are manual tasks.
+  UI: clean, modern, and minimal. Keyboard shortcuts are for frequent actions only.
+  Language: TypeScript on Deno 2.9 or later. Use deno test for tests. Prefer Deno builtin libs & utilities over third-party ones.
+  Jira keys and tickets are optional reference data. They never identify records.
+  Never commit or push to Git without approval.
+
+rules:
+  proposal:
+    - Name out-of-scope items explicitly.
+    - Keep identifiers, table names, and library names out of the proposal.
+  specs:
+    - Every requirement has at least one scenario with concrete example values.
+  design:
+    - Record each technology choice together with the alternatives considered.
+  tasks:
+    - Order each group Red, Green, Refactor, and put tests and docs in the group that introduces the behavior.
+    - Each task states how it is verified.
+    - Propose a Git commit as soon as a group of related tasks is complete and already works.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
